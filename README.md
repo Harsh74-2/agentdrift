@@ -15,6 +15,10 @@ compounds error (~5x vs single-step feedback, measured across MLP/LSTM/GNN
 architectures). agentdrift ports that question to agentic ML: *what does one
 bad step do to the trajectory?*
 
+Report output for a real model (gpt-oss:120b, details below):
+
+![agentdrift HTML report: metric cards, drift curve, per-length table](docs/gptoss_report.png)
+
 ## Quick start
 
 ```bash
@@ -44,8 +48,13 @@ No install step, no dependencies: Python 3.10+ standard library only.
 The report is a standalone HTML file with a drift curve (observed success vs
 independent-error baseline), an onset table, and metric cards.
 
-## Design notes
+## Design decisions
 
+- **Stdlib-only is a decision, not an accident.** Python 3.10+ standard
+  library, zero dependencies: no install step, nothing to break between
+  Python versions, and the report is a self-contained HTML file you can
+  email. The cost is hand-rolled SVG plots instead of plotly/matplotlib —
+  worth it for a harness you drop into any environment.
 - **Tasks are honest by construction.** Eight deterministic tool-calling
   chains (lookup + safe arithmetic) where later steps reference earlier
   results (`r0 * r1`). Gold chains are executable, so grading is exact — no
@@ -82,6 +91,26 @@ lookups, the failure mode is concrete, not statistical noise.
 Reproduce: `AGENTDRIFT_BASE_URL=http://localhost:11434/v1
 AGENTDRIFT_MODEL=gpt-oss:120b-cloud python -m agentdrift eval --repeats 2` (or
 any OpenAI-compatible endpoint, cloud or local).
+
+### Known limitations
+
+- **Recovery ≈ 0 is partly a property of the task set, not just the model.**
+  The bundled tasks are built so a single wrong intermediate value makes the
+  chain unrecoverable (`r0 * r1` with no alternative path to a correct
+  answer). A model that self-corrects in richer tool environments will score
+  a real-recovery number here of 0 regardless, so read recovery from custom
+  task sets, not from the bundled one.
+- **Small n.** 16 chains, 2 repeats per task: the 1.30x amplification at
+  length 6 rests on 4 chains. Directional, not significant.
+- **Deterministic arithmetic/lookup tasks only.** Grading is exact against
+  executable gold chains (no LLM judge), which caps the harness at whatever
+  tool interactions can be graded deterministically. No long-context,
+  multimodal, or multi-agent chains.
+- **Per-step error is onset-based by definition.** It counts first
+  divergences only, so a chain that degrades gradually before diverging
+  still logs one onset error — the intrinsic rate is intentionally
+  not inflated by cascades, which means it understates total damage.
+  Amplification carries the cascade signal instead.
 
 ## Status
 
